@@ -105,8 +105,7 @@ export class UserService {
     score: number,
     mistakes: number,
     time: string,
-    mode: 'pl-en' | 'en-pl',
-    completedWords: string[],
+    completedQuestions: string[],
   ): void {
     const all = { ...this.allStats() };
     const stats = all[userId] ?? { userId, subjectScores: {}, history: [] };
@@ -115,7 +114,9 @@ export class UserService {
     const existingScore = stats.subjectScores[subjectId];
     const newScore: SubjectScore = {
       subjectId,
-      completedWords: [...new Set([...(existingScore?.completedWords ?? []), ...completedWords])],
+      completedQuestions: [
+        ...new Set([...(existingScore?.completedQuestions ?? []), ...completedQuestions]),
+      ],
       bestScore: Math.max(existingScore?.bestScore ?? 0, score),
       totalAttempts: (existingScore?.totalAttempts ?? 0) + 1,
     };
@@ -127,7 +128,6 @@ export class UserService {
       score,
       mistakes,
       time,
-      mode,
       subjectId,
     };
 

@@ -1,34 +1,28 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
-import { DomSanitizer } from '@angular/platform-browser';
+import { vi } from 'vitest';
 import QuizComponent from './quiz.component';
 import { QuizService } from '../../core/services/quiz.service';
-import { SubjectService } from '../../core/services/subject.service';
-import { SpeechService } from '../../core/services/speech.service';
-import { SoundService, FEEDBACK_SOUND_DELAY_MS } from '../../core/services/sound.service';
+import { SoundService } from '../../core/services/sound.service';
 import { UserService } from '../../core/services/user.service';
-import type { VocabularyWord } from '../../core/models/subject.model';
-
-const word = (id: string): VocabularyWord => ({
-  id,
-  polish: id,
-  english: [`${id}-en`],
-  category: 'test',
-});
+import type { MathQuestion } from '../../core/models/topic.model';
 
 /**
  * Component-side guards for the quiz lifecycle.
  *
- * These mount the real `QuizComponent` (with stubbed audio/route/data services)
- * instead of re-implementing its logic, so a regression in the component - most
- * importantly the `finished` latch that stops `finishQuiz()` from re-running -
- * is actually caught here.
+ * These mount the real `QuizComponent` (with stubbed audio/route services and
+ * the real topic + question generator) instead of re-implementing its logic,
+ * so a regression in the component - most importantly the `finished` latch
+ * that stops `finishQuiz()` from re-running - is actually caught here.
+ *
+ * Fake timers keep the 700ms feedback beat (and the 10-question deck loop)
+ * instant; `advanceTimersByTimeAsync` also flushes the microtasks Angular
+ * uses to run effects between timer callbacks.
  */
 describe('QuizComponent', () => {
   const navigate = vi.fn();
   const saveQuizResult = vi.fn();
-  const deck = [word('a')];
 
   let fixture: ComponentFixture<QuizComponent>;
   let component: QuizComponent;
@@ -37,6 +31,7 @@ describe('QuizComponent', () => {
   beforeEach(() => {
     navigate.mockClear();
     saveQuizResult.mockClear();
+    vi.useFakeTimers();
     TestBed.resetTestingModule();
 
     TestBed.configureTestingModule({
@@ -47,14 +42,13 @@ describe('QuizComponent', () => {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
-              paramMap: { get: (key: string) => (key === 'userId' ? 'u1' : 's1') },
-              queryParamMap: { get: () => null },
+              paramMap: { get: (key: string) => (key === 'userId' ? 'u1' : 'addition') },
+              queryParamMap: { get: (key: string) => (key === 'size' ? 'small' : null) },
             },
           },
         },
-        // jsdom implements neither speechSynthesis nor AudioContext, so both
-        // audio services are stubbed to settle immediately.
-        { provide: SpeechService, useValue: { speak: () => Promise.resolve(), cancel: () => {} } },
+        // jsdom implements no AudioContext, so the audio service is stubbed
+        // to settle immediately.
         {
           provide: SoundService,
           useValue: {
@@ -63,103 +57,141 @@ describe('QuizComponent', () => {
             dispose: () => {},
           },
         },
-        {
-          provide: SubjectService,
-          useValue: {
-            loaded: signal(true),
-            getDeckForSubject: () => deck,
-            getSubjectById: () => undefined,
-          },
-        },
         { provide: UserService, useValue: { users: signal([]), saveQuizResult } },
-        { provide: DomSanitizer, useValue: { bypassSecurityTrustHtml: (html: string) => html } },
       ],
     });
 
     fixture = TestBed.createComponent(QuizComponent);
     component = fixture.componentInstance;
     quizService = TestBed.inject(QuizService);
+    fixture.detectChanges(); // runs ngOnInit -> beginQuiz
   });
 
   afterEach(() => {
     fixture.destroy();
+    vi.useRealTimers();
   });
 
-  /** Let pending timers/microtasks run, then render. */
-  async function settle(ms = 0): Promise<void> {
-    if (ms > 0) await new Promise(resolve => setTimeout(resolve, ms));
+  /** Fire the pending feedback timers, then render. */
+  async function flush(ms: number): Promise<void> {
+    await vi.advanceTimersByTimeAsync(ms);
     fixture.detectChanges();
   }
 
-  /** Mount, pick a direction, and let the auto-start effect begin the quiz. */
-  function startQuiz(): void {
-    fixture.detectChanges();
-    component.selectMode('pl-en');
-    fixture.detectChanges();
+  /** Answer the currently displayed question correctly through the real UI path. */
+  async function answerCurrentCorrectly(): Promise<void> {
+    const question = component.currentQuestion()!;
+    component.pickAnswer(question.answer);
+    await flush(800);
   }
 
-  it('auto-starts the quiz once a direction is picked', () => {
-    fixture.detectChanges();
-    expect(quizService.state().words.length).toBe(0);
+  function answerButtons(): HTMLButtonElement[] {
+    return Array.from(fixture.nativeElement.querySelectorAll('.grid button'));
+  }
 
-    component.selectMode('pl-en');
-    fixture.detectChanges();
-
-    expect(quizService.state().words.length).toBe(1);
-    expect(quizService.currentWord()).toBeTruthy();
+  it('auto-starts the deck on init', () => {
+    expect(quizService.state().questions.length).toBe(10);
+    expect(component.currentQuestion()).toBeTruthy();
   });
 
-  it('shows the direction screen again when the quiz is re-entered', () => {
-    startQuiz();
-    expect(component.mode()).toBe('pl-en');
-    const startTime = quizService.state().startTime;
+  it('renders the question and four answer buttons', () => {
+    const question = component.currentQuestion()!;
+    const el = fixture.nativeElement as HTMLElement;
 
-    // Simulate leaving the quiz (Wróć / Kolejny test) and coming back: a fresh
-    // component instance must land on the selection screen, not resume the old
-    // direction. The mode used to be persisted in QuizService and restored in
-    // ngOnInit, which made it impossible to change the direction.
-    fixture.destroy();
-    fixture = TestBed.createComponent(QuizComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
+    const h2 = el.querySelector('h2')!;
+    expect(h2.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      `${question.a} ${component.symbol(question.operation)} ${question.b} = ?`,
+    );
 
-    expect(component.mode()).toBeNull();
-    // No auto-resume: the deck must not be (re)started behind the selection screen.
-    expect(quizService.state().startTime).toBe(startTime);
+    const buttons = answerButtons();
+    expect(buttons.length).toBe(4);
+    const shown = buttons.map(b => Number(b.textContent?.trim()));
+    expect(shown.sort((x, y) => x - y)).toEqual([...question.options].sort((x, y) => x - y));
   });
 
-  it('finishes exactly once - saves and navigates a single time', async () => {
-    startQuiz();
+  it('disables the buttons and highlights the pick during feedback', () => {
+    const question = component.currentQuestion()!;
+    const wrong = question.options.find(o => o !== question.answer)!;
 
-    // Answer the only word correctly through the real UI path.
-    component.userAnswer.set('a-en');
-    component.checkAnswer();
+    component.pickAnswer(wrong);
+    fixture.detectChanges();
 
-    // The feedback sequence waits for speech plus the cue delay before resyncing.
-    await settle(FEEDBACK_SOUND_DELAY_MS + 250);
+    expect(component.isChecking()).toBe(true);
+    expect(answerButtons().every(b => b.disabled)).toBe(true);
+    expect(component.optionClasses(question.answer)).toBe('bg-mint');
+    expect(component.optionClasses(wrong)).toBe('bg-coral');
+    expect(component.correctAnswer()).toBe(question.answer);
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Prawidłowa odpowiedź');
+  });
+
+  it('advances after a correct pick without counting a mistake', async () => {
+    const question = component.currentQuestion()!;
+    await answerCurrentCorrectly();
+
+    expect(quizService.state().mistakesCount).toBe(0);
+    expect(quizService.state().questions.length).toBe(9);
+    expect(quizService.getCompletedQuestionIds()).toContain(question.id);
+  });
+
+  it('re-queues a missed question and scores it as a first-try miss', async () => {
+    const question = component.currentQuestion()!;
+    const wrong = question.options.find(o => o !== question.answer)!;
+
+    component.pickAnswer(wrong);
+    await flush(800);
+
+    // The question is back in the pool and the mistake counter moved, but the
+    // next card is a different one (re-inserted mid-queue, not at the front).
+    expect(quizService.state().questions.map(q => q.id)).toContain(question.id);
+    expect(quizService.state().mistakesCount).toBe(1);
+    expect(component.currentQuestion()!.id).not.toBe(question.id);
+
+    // Finish the deck: 1 distinct first-try miss out of 10 questions -> 90%.
+    while (!quizService.state().isComplete) await answerCurrentCorrectly();
 
     expect(saveQuizResult).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith(
-      ['/summary', 'u1', 's1'],
+      ['/summary', 'u1', 'addition'],
+      expect.objectContaining({ state: expect.objectContaining({ score: 90 }) }),
+    );
+  });
+
+  it('finishes exactly once - saves and navigates a single time', async () => {
+    while (!quizService.state().isComplete) await answerCurrentCorrectly();
+
+    expect(saveQuizResult).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(
+      ['/summary', 'u1', 'addition'],
       expect.objectContaining({ state: expect.objectContaining({ score: 100 }) }),
     );
   });
 
   it('does not re-finish when service signals change after completion', async () => {
-    startQuiz();
-
-    component.userAnswer.set('a-en');
-    component.checkAnswer();
-    await settle(FEEDBACK_SOUND_DELAY_MS + 250);
+    while (!quizService.state().isComplete) await answerCurrentCorrectly();
     expect(navigate).toHaveBeenCalledTimes(1);
 
     // The elapsed-time tick is what used to re-enter finishQuiz() in a tight
     // loop (save + navigate forever) and freeze the page. The latch must hold.
     quizService.elapsedTime.set('00:05');
-    await settle();
+    fixture.detectChanges();
+    await flush(0);
 
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(saveQuizResult).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops the timer and cancels pending feedback on destroy', async () => {
+    const question = component.currentQuestion()!;
+    component.pickAnswer(question.answer);
+
+    fixture.destroy();
+    vi.useRealTimers(); // the pending 700ms callback must never run against a torn-down service
+
+    expect(quizService.state().timerInterval).toBeNull();
+    expect(quizService.state().questions.length).toBe(10); // handleCorrectAnswer never ran
   });
 });

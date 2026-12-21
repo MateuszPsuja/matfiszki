@@ -48,12 +48,12 @@ describe('UserService.saveQuizResult', () => {
   });
 
   it('records the first result', () => {
-    service.saveQuizResult(user.id, 's1', 80, 2, '01:23', 'pl-en', ['a', 'b']);
+    service.saveQuizResult(user.id, 's1', 80, 2, '01:23', ['a', 'b']);
 
     const stats = service.getUserStats(user.id);
     expect(stats.subjectScores['s1']).toEqual({
       subjectId: 's1',
-      completedWords: ['a', 'b'],
+      completedQuestions: ['a', 'b'],
       bestScore: 80,
       totalAttempts: 1,
     });
@@ -61,26 +61,26 @@ describe('UserService.saveQuizResult', () => {
     expect(stats.history[0].score).toBe(80);
   });
 
-  it('unions completedWords and keeps the best score across attempts', () => {
-    service.saveQuizResult(user.id, 's1', 60, 3, '02:00', 'pl-en', ['a', 'b']);
-    service.saveQuizResult(user.id, 's1', 90, 1, '01:00', 'pl-en', ['b', 'c']);
+  it('unions completedQuestions and keeps the best score across attempts', () => {
+    service.saveQuizResult(user.id, 's1', 60, 3, '02:00', ['a', 'b']);
+    service.saveQuizResult(user.id, 's1', 90, 1, '01:00', ['b', 'c']);
 
     const score = service.getUserStats(user.id).subjectScores['s1'];
-    expect([...score.completedWords].sort()).toEqual(['a', 'b', 'c']);
+    expect([...score.completedQuestions].sort()).toEqual(['a', 'b', 'c']);
     expect(score.bestScore).toBe(90);
     expect(score.totalAttempts).toBe(2);
   });
 
   it('does not lower the best score on a worse attempt', () => {
-    service.saveQuizResult(user.id, 's1', 90, 0, '01:00', 'pl-en', ['a']);
-    service.saveQuizResult(user.id, 's1', 40, 5, '03:00', 'pl-en', ['a']);
+    service.saveQuizResult(user.id, 's1', 90, 0, '01:00', ['a']);
+    service.saveQuizResult(user.id, 's1', 40, 5, '03:00', ['a']);
 
     expect(service.getUserStats(user.id).subjectScores['s1'].bestScore).toBe(90);
   });
 
   it('keeps at most 20 history entries, newest first', () => {
     for (let i = 0; i < 25; i++) {
-      service.saveQuizResult(user.id, 's1', i, 0, '00:10', 'pl-en', [`w${i}`]);
+      service.saveQuizResult(user.id, 's1', i, 0, '00:10', [`w${i}`]);
     }
 
     const history = service.getUserStats(user.id).history;
@@ -91,14 +91,14 @@ describe('UserService.saveQuizResult', () => {
   });
 
   it('writes the merged stats to storage', () => {
-    service.saveQuizResult(user.id, 's1', 70, 1, '01:00', 'en-pl', ['a']);
+    service.saveQuizResult(user.id, 's1', 70, 1, '01:00', ['a']);
 
     const stored = storage.store.get('user-stats') as Record<string, UserStats> | undefined;
     expect(stored?.[user.id].subjectScores['s1'].bestScore).toBe(70);
   });
 
   it('resetStats clears every user\'s results', () => {
-    service.saveQuizResult(user.id, 's1', 70, 1, '01:00', 'pl-en', ['a']);
+    service.saveQuizResult(user.id, 's1', 70, 1, '01:00', ['a']);
     service.resetStats();
 
     expect(service.getUserStats(user.id).history.length).toBe(0);
@@ -125,12 +125,12 @@ describe('UserService.getLeaderboard', () => {
     const u3 = service.createUser('Three', avatar('a3', 'Three'));
 
     // u3: best 90 over 2 quizzes, u2: best 90 over 1, u1: best 60 over 3.
-    service.saveQuizResult(u2.id, 's1', 90, 0, '01:00', 'pl-en', ['a']);
-    service.saveQuizResult(u3.id, 's1', 80, 0, '01:00', 'pl-en', ['a']);
-    service.saveQuizResult(u3.id, 's2', 90, 0, '01:00', 'pl-en', ['a']);
-    service.saveQuizResult(u1.id, 's1', 60, 0, '01:00', 'pl-en', ['a']);
-    service.saveQuizResult(u1.id, 's2', 50, 0, '01:00', 'pl-en', ['a']);
-    service.saveQuizResult(u1.id, 's3', 40, 0, '01:00', 'pl-en', ['a']);
+    service.saveQuizResult(u2.id, 's1', 90, 0, '01:00', ['a']);
+    service.saveQuizResult(u3.id, 's1', 80, 0, '01:00', ['a']);
+    service.saveQuizResult(u3.id, 's2', 90, 0, '01:00', ['a']);
+    service.saveQuizResult(u1.id, 's1', 60, 0, '01:00', ['a']);
+    service.saveQuizResult(u1.id, 's2', 50, 0, '01:00', ['a']);
+    service.saveQuizResult(u1.id, 's3', 40, 0, '01:00', ['a']);
 
     const board = service.getLeaderboard();
     expect(board.map(e => e.user.id)).toEqual([u3.id, u2.id, u1.id]);
@@ -141,7 +141,7 @@ describe('UserService.getLeaderboard', () => {
   it('counts quizzes from totalAttempts, not the capped history', () => {
     const u = service.createUser('One', avatar('a1', 'One'));
     for (let i = 0; i < 25; i++) {
-      service.saveQuizResult(u.id, 's1', 50, 0, '00:10', 'pl-en', [`w${i}`]);
+      service.saveQuizResult(u.id, 's1', 50, 0, '00:10', [`w${i}`]);
     }
 
     const entry = service.getLeaderboard().find(e => e.user.id === u.id);
@@ -151,7 +151,7 @@ describe('UserService.getLeaderboard', () => {
   it('includes users without stats with zero', () => {
     const u1 = service.createUser('One', avatar('a1', 'One'));
     const u2 = service.createUser('Two', avatar('a2', 'Two'));
-    service.saveQuizResult(u1.id, 's1', 70, 0, '01:00', 'pl-en', ['a']);
+    service.saveQuizResult(u1.id, 's1', 70, 0, '01:00', ['a']);
 
     const board = service.getLeaderboard();
     const u2entry = board.find(e => e.user.id === u2.id);
@@ -185,8 +185,8 @@ describe('UserService.deleteUser', () => {
 
   it('removes the user\'s stats from allStats() and from storage, keeping others intact', () => {
     const other = service.createUser('Bo', avatar('a2', 'Bo'));
-    service.saveQuizResult(user.id, 's1', 80, 0, '01:00', 'pl-en', ['a']);
-    service.saveQuizResult(other.id, 's1', 60, 0, '01:00', 'pl-en', ['a']);
+    service.saveQuizResult(user.id, 's1', 80, 0, '01:00', ['a']);
+    service.saveQuizResult(other.id, 's1', 60, 0, '01:00', ['a']);
 
     service.deleteUser(user.id);
 
@@ -216,8 +216,8 @@ describe('UserService.deleteUser', () => {
 
   it('removes the deleted user from getLeaderboard()', () => {
     const other = service.createUser('Bo', avatar('a2', 'Bo'));
-    service.saveQuizResult(user.id, 's1', 90, 0, '01:00', 'pl-en', ['a']);
-    service.saveQuizResult(other.id, 's1', 60, 0, '01:00', 'pl-en', ['a']);
+    service.saveQuizResult(user.id, 's1', 90, 0, '01:00', ['a']);
+    service.saveQuizResult(other.id, 's1', 60, 0, '01:00', ['a']);
 
     service.deleteUser(user.id);
 

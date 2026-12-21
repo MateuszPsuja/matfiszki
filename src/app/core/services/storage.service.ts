@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 
-const STORAGE_PREFIX = 'fiszki-kids-';
+const STORAGE_PREFIX = 'fiszki-mat-';
 
 @Injectable({ providedIn: 'root' })
 export class StorageService {

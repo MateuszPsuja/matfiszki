@@ -1,13 +1,14 @@
-import { Component, signal, inject, effect, computed } from '@angular/core';
+import { Component, signal, inject, computed } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
-import { SubjectService } from '../../core/services/subject.service';
-import type { DeckSize } from '../../core/services/subject.service';
+import { TopicService } from '../../core/services/topic.service';
+import type { DeckSize } from '../../core/services/topic.service';
+import { deckPoolSize } from '../../core/services/math-question.generator';
 
 /**
- * Asks how many words the session should cover before starting the quiz.
+ * Asks how many questions the session should cover before starting the quiz.
  *
- * Shown for every subject with more than 10 words; smaller subjects are
- * routed straight to /quiz (see SubjectSelectComponent).
+ * Every topic's pool exceeds 10, so this step always runs; the option counts
+ * are capped by the topic's unique-question pool (multiplication shows 45).
  */
 @Component({
   selector: 'app-deck-select',
@@ -16,15 +17,15 @@ import type { DeckSize } from '../../core/services/subject.service';
     <div class="min-h-screen p-4">
       <div class="max-w-md mx-auto">
         <header class="text-center py-8">
-          @if (subject(); as s) {
-            <div class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br {{ s.color }} border-[3px] border-ink shadow-[4px_4px_0_rgba(43,43,58,0.25)] flex items-center justify-center text-4xl mb-3 rotate-[-2deg]">
-              <span class="icon-wiggle">{{ s.icon }}</span>
+          @if (topic(); as t) {
+            <div class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br {{ t.color }} border-[3px] border-ink shadow-[4px_4px_0_rgba(43,43,58,0.25)] flex items-center justify-center text-4xl mb-3 rotate-[-2deg]">
+              <span class="icon-wiggle">{{ t.icon }}</span>
             </div>
           }
           <h1 class="title-fun text-2xl sm:text-3xl text-ink">
-            Ile słówek chcesz potrenować?
+            Ile pytań chcesz potrenować?
           </h1>
-          <p class="text-ink/70 mt-1">{{ subject()?.namePl }} · {{ totalWords() }} słówek dostępnych</p>
+          <p class="text-ink/70 mt-1">{{ topic()?.namePl }} · {{ totalQuestions() }} pytań dostępnych</p>
         </header>
 
         <div class="space-y-4">
@@ -58,37 +59,27 @@ import type { DeckSize } from '../../core/services/subject.service';
   `,
 })
 export default class DeckSelectComponent {
-  private subjectService = inject(SubjectService);
+  private topicService = inject(TopicService);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
 
   readonly options = signal<Array<{ size: DeckSize; count: number }>>([]);
 
-  private readonly subjectId = () => this.route.snapshot.paramMap.get('subjectId') ?? '';
+  private readonly topicId = () => this.route.snapshot.paramMap.get('subjectId') ?? '';
 
-  /** Recomputed whenever the lazily-loaded word data lands. */
-  readonly subject = signal(this.subjectService.getSubjectById(this.subjectId()) ?? null);
+  readonly topic = signal(this.topicService.getTopicById(this.topicId()) ?? null);
 
-  readonly totalWords = computed(() => this.subject()?.words.length ?? 0);
-
-  /** Whether the subject actually spans difficulty levels - drives the descriptions. */
-  readonly hasLevels = computed(() => this.subjectService.hasLevels(this.subjectId()));
+  readonly totalQuestions = computed(() => deckPoolSize(this.topicId()));
 
   constructor() {
-    effect(() => {
-      if (!this.subjectService.loaded()) return;
-      const id = this.subjectId();
-      // Re-read once the data arrives, otherwise we would render an empty list.
-      this.subject.set(this.subjectService.getSubjectById(id) ?? null);
-      this.options.set(this.subjectService.getDeckOptions(id));
-    });
+    this.options.set(this.topicService.getDeckOptions(this.topicId()));
   }
 
   start(size: DeckSize): void {
     const userId = this.route.snapshot.paramMap.get('userId');
     if (!userId) return;
     // Size travels in the URL so a refresh or a shared link keeps the same deck.
-    this.router.navigate(['/quiz', userId, this.subjectId()], { queryParams: { size } });
+    this.router.navigate(['/quiz', userId, this.topicId()], { queryParams: { size } });
   }
 
   goBack(): void {
@@ -102,16 +93,10 @@ export default class DeckSelectComponent {
   }
 
   getDescription(option: { size: DeckSize; count: number }): string {
-    // Single-level subjects have no "easiest words" distinction, so describe
-    // the choice by quantity instead of difficulty.
-    if (!this.hasLevels()) {
-      if (option.size === 'large') return 'Wszystkie słówka z tematu';
-      return `Pierwsze ${option.count} słówek`;
+    if (option.size === 'large') {
+      // "Dużo" means the whole pool; name it when the pool is smaller than 50.
+      return option.count < 50 ? `Wszystkie dostępne (${option.count})` : 'Wszystkie dostępne pytania';
     }
-    return {
-      small: 'Tylko najłatwiejsze słówka',
-      medium: 'Łatwe i średnie słówka',
-      large: 'Wszystkie słówka, łącznie z trudnymi',
-    }[option.size];
+    return `${option.count} pytań`;
   }
 }

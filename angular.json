@@ -6,7 +6,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "fiszki-kids": {
+    "fiszki-mat": {
       "projectType": "application",
       "schematics": {},
       "root": "",
@@ -59,10 +59,10 @@
           },
           "configurations": {
             "production": {
-              "buildTarget": "fiszki-kids:build:production"
+              "buildTarget": "fiszki-mat:build:production"
             },
             "development": {
-              "buildTarget": "fiszki-kids:build:development"
+              "buildTarget": "fiszki-mat:build:development"
             }
           },
           "defaultConfiguration": "development"

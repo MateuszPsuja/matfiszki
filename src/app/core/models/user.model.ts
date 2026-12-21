@@ -15,7 +15,7 @@ export interface UserStats {
 
 export interface SubjectScore {
   subjectId: string;
-  completedWords: string[];
+  completedQuestions: string[];
   bestScore: number;
   totalAttempts: number;
 }
@@ -25,6 +25,5 @@ export interface QuizHistoryEntry {
   score: number;
   mistakes: number;
   time: string;
-  mode: 'pl-en' | 'en-pl';
   subjectId: string;
 }
