@@ -1,10 +1,10 @@
-# Fiszki Mat
+# matFiszki
 
 Aplikacja do nauki matematyki dla dzieci — quizy z dodawaniem, odejmowaniem, mnożeniem i dzieleniem, z avatarami i efektami dźwiękowymi.
 
-![Fiszki Mat – ekran profilów](docs/screenshots/users.png)
-![Fiszki Mat – quiz](docs/screenshots/quiz.png)
-![Fiszki Mat – leaderboard](docs/screenshots/leaderboard.png)
+![matFiszki – ekran profilów](docs/screenshots/users.png)
+![matFiszki – quiz](docs/screenshots/quiz.png)
+![matFiszki – leaderboard](docs/screenshots/leaderboard.png)
 
 ## Funkcje
 
@@ -16,7 +16,7 @@ Aplikacja do nauki matematyki dla dzieci — quizy z dodawaniem, odejmowaniem, m
 - Błędne odpowiedzi wracają do talii — quiz kończy się, gdy każde pytanie zostanie poprawnie odpowiedziane raz.
 - Timer, licznik błędów i punktacja (skuteczność przy pierwszej próbie).
 - Najlepsze wyniki, historia quizów i leaderboard.
-- Wszystkie dane zapisywane w `localStorage` (prefiks `fiszki-mat-`).
+- Wszystkie dane zapisywane w `localStorage` (prefiks `matfiszki-`).
 
 ## Tematy
 

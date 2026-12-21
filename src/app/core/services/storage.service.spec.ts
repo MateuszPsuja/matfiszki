@@ -53,7 +53,7 @@ describe('StorageService', () => {
 
   it('namespaces keys with the app prefix', () => {
     service.setItem('users', [{ id: 'u1' }]);
-    expect(localStorage.getItem('fiszki-mat-users')).toBe(JSON.stringify([{ id: 'u1' }]));
+    expect(localStorage.getItem('matfiszki-users')).toBe(JSON.stringify([{ id: 'u1' }]));
     // The bare key must not be written - the prefix is what keeps the app's
     // data separate from anything else on the origin.
     expect(localStorage.getItem('users')).toBeNull();
@@ -69,21 +69,21 @@ describe('StorageService', () => {
   });
 
   it('falls back to the default when stored JSON is corrupt', () => {
-    localStorage.setItem('fiszki-mat-corrupt', '{not json');
+    localStorage.setItem('matfiszki-corrupt', '{not json');
     expect(service.getItem('corrupt', [])).toEqual([]);
   });
 
   it('removeItem deletes the namespaced key', () => {
     service.setItem('users', []);
     service.removeItem('users');
-    expect(localStorage.getItem('fiszki-mat-users')).toBeNull();
+    expect(localStorage.getItem('matfiszki-users')).toBeNull();
   });
 
   it('clearAll removes only app keys', () => {
     localStorage.setItem('other-app-key', 'x');
     service.setItem('users', []);
     service.clearAll();
-    expect(localStorage.getItem('fiszki-mat-users')).toBeNull();
+    expect(localStorage.getItem('matfiszki-users')).toBeNull();
     expect(localStorage.getItem('other-app-key')).toBe('x');
   });
 });

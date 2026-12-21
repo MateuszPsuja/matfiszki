@@ -16,7 +16,7 @@ import AvatarEditorComponent from '../../shared/avatar-editor.component';
         <!-- Header -->
         <header class="text-center py-8">
           <h1 class="title-fun text-4xl sm:text-5xl text-grape rotate-[-2deg] mb-2">
-            <span class="icon-wiggle">📚</span> Fiszki
+            <span class="icon-wiggle">📚</span> matFiszki
           </h1>
           <p class="text-lg text-ink/70">Wybierz swój profil lub stwórz nowy!</p>
         </header>
