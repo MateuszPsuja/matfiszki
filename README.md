@@ -1,5 +1,7 @@
 # matFiszki
 
+**Live demo:** https://mateuszpsuja.github.io/matfiszki/
+
 Aplikacja do nauki matematyki dla dzieci — quizy z dodawaniem, odejmowaniem, mnożeniem i dzieleniem, z avatarami i efektami dźwiękowymi.
 
 Każde pytanie generowane jest od nowa (liczby 1–100), a quiz kończy się dopiero, gdy każde pytanie zostanie poprawnie odpowiedziane raz. Wszystkie dane zapisują się w `localStorage` przeglądarki — bez konta, serwera i śledzenia.
