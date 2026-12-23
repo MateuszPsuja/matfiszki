@@ -28,23 +28,35 @@ describe('TopicService', () => {
   });
 
   it('caps deck options by the topic pool', () => {
-    // Every pool except multiplication exceeds 50, so all three rows fill up.
+    // Every normal pool exceeds 50, so the first three rows fill up.
     expect(service.getDeckOptions('addition')).toEqual([
       { size: 'small', count: 10 },
       { size: 'medium', count: 25 },
       { size: 'large', count: 50 },
+      // Super easy is capped by the easy pool (25 addition facts) at 10.
+      { size: 'super', count: 10 },
     ]);
 
     // Multiplication has only 45 unique facts: "Dużo" shows 45, not 50.
+    // Its easy pool holds just 5 facts (product at most 10).
     expect(service.getDeckOptions('multiplication')).toEqual([
       { size: 'small', count: 10 },
       { size: 'medium', count: 25 },
       { size: 'large', count: 45 },
+      { size: 'super', count: 5 },
     ]);
 
-    // Mixed sums the four pools (6351), so every row fills up.
+    // Division's easy pool holds 8 facts (dividend at most 10).
+    expect(service.getDeckOptions('division')).toEqual([
+      { size: 'small', count: 10 },
+      { size: 'medium', count: 25 },
+      { size: 'large', count: 50 },
+      { size: 'super', count: 8 },
+    ]);
+
+    // Mixed sums the four pools (6351 normal, 83 easy), so every row fills up.
     expect(service.getDeckOptions('mixed').every(o => o.count > 0)).toBe(true);
-    expect(service.getDeckOptions('mixed').map(o => o.count)).toEqual([10, 25, 50]);
+    expect(service.getDeckOptions('mixed').map(o => o.count)).toEqual([10, 25, 50, 10]);
   });
 
   it('returns zero counts for an unknown topic', () => {

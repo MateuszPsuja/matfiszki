@@ -7,8 +7,10 @@ import { deckPoolSize } from '../../core/services/math-question.generator';
 /**
  * Asks how many questions the session should cover before starting the quiz.
  *
- * Every topic's pool exceeds 10, so this step always runs; the option counts
- * are capped by the topic's unique-question pool (multiplication shows 45).
+ * Every topic's normal pool exceeds 10, so this step always runs; the option
+ * counts are capped by the topic's unique-question pool (multiplication shows
+ * 45). "Super Łatwo" is capped by the easy pool instead - every number in the
+ * question stays at most 10 - which is smaller (multiplication shows 5).
  */
 @Component({
   selector: 'app-deck-select',
@@ -39,11 +41,13 @@ import { deckPoolSize } from '../../core/services/math-question.generator';
                 <div class="title-fun text-xl text-ink">{{ getLabel(option.size) }}</div>
                 <div class="text-sm text-ink/60">{{ getDescription(option) }}</div>
               </div>
-              <!-- Big count in an accent circle: green / yellow / red kept from the old design. -->
+              <!-- Big count in an accent circle: green / yellow / red kept from the old design,
+                   grape for the super easy deck. -->
               <div class="w-14 h-14 shrink-0 rounded-full border-[3px] border-ink flex items-center justify-center title-fun text-2xl shadow-[2px_2px_0_rgba(43,43,58,0.25)]"
                    [class.bg-mint]="option.size === 'small'"
                    [class.bg-sunshine]="option.size === 'medium'"
                    [class.bg-coral]="option.size === 'large'"
+                   [class.bg-grape]="option.size === 'super'"
                    [class.text-white]="option.size !== 'medium'">
                 {{ option.count }}
               </div>
@@ -89,10 +93,13 @@ export default class DeckSelectComponent {
   }
 
   getLabel(size: DeckSize): string {
-    return { small: 'Mało', medium: 'Średnio', large: 'Dużo' }[size];
+    return { small: 'Mało', medium: 'Średnio', large: 'Dużo', super: 'Super Łatwo' }[size];
   }
 
   getDescription(option: { size: DeckSize; count: number }): string {
+    if (option.size === 'super') {
+      return 'Liczb i wyników do 10';
+    }
     if (option.size === 'large') {
       // "Dużo" means the whole pool; name it when the pool is smaller than 50.
       return option.count < 50 ? `Wszystkie dostępne (${option.count})` : 'Wszystkie dostępne pytania';

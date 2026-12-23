@@ -13,8 +13,8 @@ const MAX_QUESTION_ATTEMPTS = 300;
 
 const OPERATIONS: MathOperation[] = ['addition', 'subtraction', 'multiplication', 'division'];
 
-/** poolSize() results, computed once per operation and cached. */
-const poolCache = new Map<MathOperation, number>();
+/** poolSize() results, computed once per operation+mode and cached. */
+const poolCache = new Map<string, number>();
 
 function randomInt(min: number, max: number): number {
   return min + Math.floor(Math.random() * (max - min + 1));
@@ -67,22 +67,48 @@ function computeAnswer(operation: MathOperation, a: number, b: number): number {
  * - `x`: a, b in 2-10 (product at most 100).
  * - `÷`: exact only - divisor and quotient both in 2-10, dividend = their
  *   product (at most 100).
+ *
+ * With `easy` (super easy mode) every number in the question stays at most 10:
+ * - `+`: a in 1-9, b in 1-(10-a) so the sum is at most 10.
+ * - `-`: a in 2-10, b in 1-(a-1).
+ * - `x`: a in 2-5, b in 2-floor(10/a) so the product is at most 10.
+ * - `÷`: divisor in 2-5, quotient in 2-floor(10/divisor), dividend = their
+ *   product (at most 10).
  */
-function sampleOperands(operation: MathOperation): { a: number; b: number } {
+function sampleOperands(operation: MathOperation, easy: boolean): { a: number; b: number } {
   switch (operation) {
     case 'addition': {
+      if (easy) {
+        const a = randomInt(1, 9);
+        const b = randomInt(1, 10 - a);
+        return { a, b };
+      }
       const a = randomInt(1, 50);
       const b = randomInt(1, Math.min(50, 100 - a));
       return { a, b };
     }
     case 'subtraction': {
+      if (easy) {
+        const a = randomInt(2, 10);
+        const b = randomInt(1, a - 1);
+        return { a, b };
+      }
       const a = randomInt(2, 100);
       const b = randomInt(1, a - 1);
       return { a, b };
     }
     case 'multiplication':
+      if (easy) {
+        const a = randomInt(2, 5);
+        return { a, b: randomInt(2, Math.floor(10 / a)) };
+      }
       return { a: randomInt(2, 10), b: randomInt(2, 10) };
     case 'division': {
+      if (easy) {
+        const divisor = randomInt(2, 5);
+        const quotient = randomInt(2, Math.floor(10 / divisor));
+        return { a: divisor * quotient, b: divisor };
+      }
       const divisor = randomInt(2, 10);
       const quotient = randomInt(2, 10);
       return { a: divisor * quotient, b: divisor };
@@ -170,9 +196,13 @@ export function buildOptions(operation: MathOperation, a: number, b: number): nu
  * the pool is exhausted (every question already seen) within the attempt
  * budget. Pure: no Angular, no localStorage, no side effects beyond Math.random.
  */
-export function generateQuestion(operation: MathOperation, seen: Set<string>): MathQuestion | null {
+export function generateQuestion(
+  operation: MathOperation,
+  seen: Set<string>,
+  easy = false,
+): MathQuestion | null {
   for (let attempt = 0; attempt < MAX_QUESTION_ATTEMPTS; attempt++) {
-    const { a, b } = sampleOperands(operation);
+    const { a, b } = sampleOperands(operation, easy);
     const id = canonicalId(operation, a, b);
     if (seen.has(id)) continue;
 
@@ -191,45 +221,79 @@ export function generateQuestion(operation: MathOperation, seen: Set<string>): M
 
 /**
  * Number of unique canonical questions an operation can produce, computed by
- * enumerating the operand ranges once and caching the result.
+ * enumerating the operand ranges once and caching the result. `easy` selects
+ * the super easy ranges (every number at most 10) instead of the normal ones.
  */
-export function poolSize(operation: MathOperation): number {
-  const cached = poolCache.get(operation);
+export function poolSize(operation: MathOperation, easy = false): number {
+  const key = `${operation}:${easy}`;
+  const cached = poolCache.get(key);
   if (cached !== undefined) return cached;
 
   const ids = new Set<string>();
   switch (operation) {
     case 'addition':
-      for (let a = 1; a <= 50; a++) {
-        for (let b = 1; b <= Math.min(50, 100 - a); b++) {
-          ids.add(canonicalId('addition', a, b));
+      if (easy) {
+        for (let a = 1; a <= 9; a++) {
+          for (let b = 1; b <= 10 - a; b++) {
+            ids.add(canonicalId('addition', a, b));
+          }
+        }
+      } else {
+        for (let a = 1; a <= 50; a++) {
+          for (let b = 1; b <= Math.min(50, 100 - a); b++) {
+            ids.add(canonicalId('addition', a, b));
+          }
         }
       }
       break;
     case 'subtraction':
-      for (let a = 2; a <= 100; a++) {
-        for (let b = 1; b < a; b++) {
-          ids.add(canonicalId('subtraction', a, b));
+      if (easy) {
+        for (let a = 2; a <= 10; a++) {
+          for (let b = 1; b < a; b++) {
+            ids.add(canonicalId('subtraction', a, b));
+          }
+        }
+      } else {
+        for (let a = 2; a <= 100; a++) {
+          for (let b = 1; b < a; b++) {
+            ids.add(canonicalId('subtraction', a, b));
+          }
         }
       }
       break;
     case 'multiplication':
-      for (let a = 2; a <= 10; a++) {
-        for (let b = 2; b <= 10; b++) {
-          ids.add(canonicalId('multiplication', a, b));
+      if (easy) {
+        for (let a = 2; a <= 5; a++) {
+          for (let b = 2; b <= Math.floor(10 / a); b++) {
+            ids.add(canonicalId('multiplication', a, b));
+          }
+        }
+      } else {
+        for (let a = 2; a <= 10; a++) {
+          for (let b = 2; b <= 10; b++) {
+            ids.add(canonicalId('multiplication', a, b));
+          }
         }
       }
       break;
     case 'division':
-      for (let divisor = 2; divisor <= 10; divisor++) {
-        for (let quotient = 2; quotient <= 10; quotient++) {
-          ids.add(canonicalId('division', divisor * quotient, divisor));
+      if (easy) {
+        for (let divisor = 2; divisor <= 5; divisor++) {
+          for (let quotient = 2; quotient <= Math.floor(10 / divisor); quotient++) {
+            ids.add(canonicalId('division', divisor * quotient, divisor));
+          }
+        }
+      } else {
+        for (let divisor = 2; divisor <= 10; divisor++) {
+          for (let quotient = 2; quotient <= 10; quotient++) {
+            ids.add(canonicalId('division', divisor * quotient, divisor));
+          }
         }
       }
       break;
   }
 
-  poolCache.set(operation, ids.size);
+  poolCache.set(key, ids.size);
   return ids.size;
 }
 
@@ -244,17 +308,18 @@ export function operationsForTopic(topicId: TopicOperation | string): MathOperat
 }
 
 /** Total unique-question pool for a topic ('mixed' sums the four operations). */
-export function deckPoolSize(topicId: TopicOperation | string): number {
-  return operationsForTopic(topicId).reduce((sum, operation) => sum + poolSize(operation), 0);
+export function deckPoolSize(topicId: TopicOperation | string, easy = false): number {
+  return operationsForTopic(topicId).reduce((sum, operation) => sum + poolSize(operation, easy), 0);
 }
 
 /**
  * Sample `size` unique questions for a topic, or as many as the pool allows.
  * A single-operation topic samples until the deck is full or the pool is
  * exhausted; 'mixed' deals round-robin (operation order shuffled each round)
- * so every operation appears early in the deck.
+ * so every operation appears early in the deck. `easy` switches to the super
+ * easy ranges (every number at most 10).
  */
-export function generateDeck(topicId: TopicOperation | string, size: number): MathQuestion[] {
+export function generateDeck(topicId: TopicOperation | string, size: number, easy = false): MathQuestion[] {
   const deck: MathQuestion[] = [];
   if (size <= 0) return deck;
 
@@ -266,7 +331,7 @@ export function generateDeck(topicId: TopicOperation | string, size: number): Ma
   if (operations.length === 1) {
     const operation = operations[0];
     while (deck.length < size) {
-      const question = generateQuestion(operation, seen);
+      const question = generateQuestion(operation, seen, easy);
       if (!question) break; // Pool exhausted.
       seen.add(question.id);
       deck.push(question);
@@ -279,7 +344,7 @@ export function generateDeck(topicId: TopicOperation | string, size: number): Ma
     const order = shuffle(operations.filter(operation => !exhausted.has(operation)));
     for (const operation of order) {
       if (deck.length >= size) break;
-      const question = generateQuestion(operation, seen);
+      const question = generateQuestion(operation, seen, easy);
       if (!question) {
         exhausted.add(operation);
         continue;

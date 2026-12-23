@@ -199,7 +199,7 @@ export default class QuizComponent implements OnInit, OnDestroy {
     // Honour the deck size chosen on /deck/:userId/:subjectId. A bad or missing
     // value simply leaves the 'large' default in place.
     const size = this.route.snapshot.queryParamMap.get('size');
-    if (size === 'small' || size === 'medium' || size === 'large') {
+    if (size === 'small' || size === 'medium' || size === 'large' || size === 'super') {
       this.deckSize.set(size);
     }
 
@@ -239,7 +239,12 @@ export default class QuizComponent implements OnInit, OnDestroy {
 
     // The deck is generated synchronously from the pure question generator and
     // capped by the topic's pool (e.g. multiplication yields 45, not 50).
-    const deck = generateDeck(this.topicId(), DECK_SIZES[this.deckSize()]);
+    // Super easy mode samples the easy ranges instead (every number at most 10).
+    const deck = generateDeck(
+      this.topicId(),
+      DECK_SIZES[this.deckSize()],
+      this.deckSize() === 'super',
+    );
     if (deck.length === 0) return;
 
     this.quizStarted = true;

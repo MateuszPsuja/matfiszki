@@ -28,7 +28,8 @@ describe('QuizComponent', () => {
   let component: QuizComponent;
   let quizService: QuizService;
 
-  beforeEach(() => {
+  /** Mount the component honouring the given `?size=` query param (null = absent). */
+  function mount(size: string | null): void {
     navigate.mockClear();
     saveQuizResult.mockClear();
     vi.useFakeTimers();
@@ -43,7 +44,7 @@ describe('QuizComponent', () => {
           useValue: {
             snapshot: {
               paramMap: { get: (key: string) => (key === 'userId' ? 'u1' : 'addition') },
-              queryParamMap: { get: (key: string) => (key === 'size' ? 'small' : null) },
+              queryParamMap: { get: (key: string) => (key === 'size' ? size : null) },
             },
           },
         },
@@ -65,7 +66,9 @@ describe('QuizComponent', () => {
     component = fixture.componentInstance;
     quizService = TestBed.inject(QuizService);
     fixture.detectChanges(); // runs ngOnInit -> beginQuiz
-  });
+  }
+
+  beforeEach(() => mount('small'));
 
   afterEach(() => {
     fixture.destroy();
@@ -193,5 +196,32 @@ describe('QuizComponent', () => {
 
     expect(quizService.state().timerInterval).toBeNull();
     expect(quizService.state().questions.length).toBe(10); // handleCorrectAnswer never ran
+  });
+
+  describe('size=super', () => {
+    beforeEach(() => mount('super'));
+
+    it('starts an easy deck of at most 10 questions with answers at most 10', () => {
+      const questions = quizService.state().questions;
+      expect(questions.length).toBeGreaterThan(0);
+      expect(questions.length).toBeLessThanOrEqual(10);
+      for (const q of questions) {
+        expect(q.a).toBeLessThanOrEqual(10);
+        expect(q.b).toBeLessThanOrEqual(10);
+        expect(q.answer).toBeLessThanOrEqual(10);
+      }
+      expect(component.currentQuestion()).toBeTruthy();
+    });
+
+    it('finishes the super easy deck and saves the result', async () => {
+      while (!quizService.state().isComplete) await answerCurrentCorrectly();
+
+      expect(saveQuizResult).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith(
+        ['/summary', 'u1', 'addition'],
+        expect.objectContaining({ state: expect.objectContaining({ score: 100 }) }),
+      );
+    });
   });
 });

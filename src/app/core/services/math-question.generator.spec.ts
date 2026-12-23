@@ -40,6 +40,25 @@ function expectValidQuestion(question: MathQuestion): void {
   }
 }
 
+/**
+ * Run up to `count` fresh easy-mode questions and return them. Only used for
+ * the tiny easy pools (5 multiplication facts, 8 division facts), where
+ * exhausting the pool within the attempt budget is effectively certain.
+ */
+function sampleEasyQuestions(operation: MathOperation, count: number): MathQuestion[] {
+  const limit = Math.min(count, poolSize(operation, true));
+  const seen = new Set<string>();
+  const questions: MathQuestion[] = [];
+  while (questions.length < limit) {
+    const question = generateQuestion(operation, seen, true);
+    expect(question).not.toBeNull();
+    seen.add(question!.id);
+    questions.push(question!);
+  }
+  expect(questions.length).toBe(limit);
+  return questions;
+}
+
 describe('question ranges and answers', () => {
   it('addition: operands in 1-50, sum at most 100', () => {
     for (const q of sampleQuestions('addition', 200)) {
@@ -228,5 +247,138 @@ describe('generateDeck', () => {
     for (const question of generateDeck('mixed', 30)) {
       expectValidQuestion(question);
     }
+  });
+});
+
+describe('super easy mode', () => {
+  /** Every number in an easy question - operands and answer - stays at most 10. */
+  function expectEasyQuestion(question: MathQuestion): void {
+    expectEasyBounds(question);
+    expectValidQuestion(question); // options still live in 1-100
+  }
+
+  function expectEasyBounds(question: MathQuestion): void {
+    expect(question.a).toBeGreaterThanOrEqual(1);
+    expect(question.a).toBeLessThanOrEqual(10);
+    expect(question.b).toBeGreaterThanOrEqual(1);
+    expect(question.b).toBeLessThanOrEqual(10);
+    expect(question.answer).toBeGreaterThanOrEqual(1);
+    expect(question.answer).toBeLessThanOrEqual(10);
+  }
+
+  it('addition: operands at least 1, sum at most 10', () => {
+    // Fresh (empty) seen sets: range checks never approach pool exhaustion.
+    for (let i = 0; i < 100; i++) {
+      const q = generateQuestion('addition', new Set(), true)!;
+      expect(q.a).toBeGreaterThanOrEqual(1);
+      expect(q.a).toBeLessThanOrEqual(9);
+      expect(q.b).toBeGreaterThanOrEqual(1);
+      expect(q.b).toBeLessThanOrEqual(9);
+      expect(q.a + q.b).toBeLessThanOrEqual(10);
+      expect(q.answer).toBe(q.a + q.b);
+      expectEasyQuestion(q);
+    }
+  });
+
+  it('subtraction: minuend at most 10, positive result', () => {
+    for (let i = 0; i < 100; i++) {
+      const q = generateQuestion('subtraction', new Set(), true)!;
+      expect(q.a).toBeGreaterThanOrEqual(2);
+      expect(q.a).toBeLessThanOrEqual(10);
+      expect(q.b).toBeGreaterThanOrEqual(1);
+      expect(q.b).toBeLessThan(q.a);
+      expect(q.answer).toBe(q.a - q.b);
+      expectEasyQuestion(q);
+    }
+  });
+
+  it('multiplication: product at most 10 - exactly the 5 easy facts', () => {
+    const questions = sampleEasyQuestions('multiplication', 100);
+    const ids = questions.map(q => q.id).sort();
+    expect(ids).toEqual(['mul:2x2', 'mul:2x3', 'mul:2x4', 'mul:2x5', 'mul:3x3']);
+    for (const q of questions) {
+      expect(q.a).toBeGreaterThanOrEqual(2);
+      expect(q.b).toBeGreaterThanOrEqual(2);
+      expect(q.a * q.b).toBeLessThanOrEqual(10);
+      expect(q.answer).toBe(q.a * q.b);
+      expectEasyQuestion(q);
+    }
+  });
+
+  it('division: dividend at most 10 and exact - exactly the 8 easy facts', () => {
+    const questions = sampleEasyQuestions('division', 100);
+    const ids = questions.map(q => q.id).sort();
+    expect(ids).toEqual([
+      'div:10/2',
+      'div:10/5',
+      'div:4/2',
+      'div:6/2',
+      'div:6/3',
+      'div:8/2',
+      'div:8/4',
+      'div:9/3',
+    ]);
+    for (const q of questions) {
+      expect(q.b).toBeGreaterThanOrEqual(2);
+      expect(q.b).toBeLessThanOrEqual(5);
+      expect(q.a % q.b).toBe(0); // no remainders
+      expect(q.answer).toBe(q.a / q.b);
+      expect(q.answer).toBeGreaterThanOrEqual(2);
+      expectEasyQuestion(q);
+    }
+  });
+
+  it('counts the easy pools per operation', () => {
+    expect(poolSize('addition', true)).toBe(25);
+    expect(poolSize('subtraction', true)).toBe(45);
+    expect(poolSize('multiplication', true)).toBe(5);
+    expect(poolSize('division', true)).toBe(8);
+  });
+
+  it('sums the four easy pools for a mixed topic', () => {
+    expect(deckPoolSize('mixed', true)).toBe(25 + 45 + 5 + 8);
+    expect(deckPoolSize('nope', true)).toBe(0);
+  });
+
+  it('caps a deck at min(10, easy pool) with unique ids', () => {
+    // Normal pools are large enough for the full 10.
+    expect(generateDeck('addition', 10, true).length).toBe(10);
+    expect(generateDeck('subtraction', 10, true).length).toBe(10);
+    // Easy pools are smaller than 10: the deck shrinks to the pool size.
+    expect(generateDeck('multiplication', 10, true).length).toBe(5);
+    expect(generateDeck('division', 10, true).length).toBe(8);
+
+    for (const topic of ['addition', 'subtraction', 'multiplication', 'division']) {
+      const deck = generateDeck(topic, 10, true);
+      const ids = deck.map(q => q.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      for (const q of deck) expectEasyQuestion(q);
+    }
+  });
+
+  it('deals every operation into an easy mixed deck', () => {
+    const deck = generateDeck('mixed', 10, true);
+    expect(deck.length).toBe(10);
+    const operations = new Set(deck.map(q => q.operation));
+    for (const operation of OPERATIONS) {
+      expect(operations.has(operation)).toBe(true);
+    }
+    for (const q of deck) expectEasyQuestion(q);
+  });
+
+  it('returns an empty deck for an unknown topic', () => {
+    expect(generateDeck('nope', 10, true)).toEqual([]);
+  });
+
+  it('leaves normal mode untouched', () => {
+    // The easy flag must not leak into default-mode sampling or pools.
+    expect(poolSize('addition')).toBe(1275);
+    expect(poolSize('subtraction')).toBe(4950);
+    expect(poolSize('multiplication')).toBe(45);
+    expect(poolSize('division')).toBe(81);
+    expect(deckPoolSize('mixed')).toBe(1275 + 4950 + 45 + 81);
+    // A default-mode deck is not capped by the small easy pools.
+    expect(generateDeck('multiplication', 10).length).toBe(10);
+    expect(generateDeck('division', 50).length).toBe(50);
   });
 });

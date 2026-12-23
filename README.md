@@ -28,6 +28,7 @@ Każde pytanie generowane jest od nowa (liczby 1–100), a quiz kończy się dop
 - Po jednym pytaniu z 4 odpowiedziami do wyboru (dokładnie jedna poprawna).
 - Błędna odpowiedź wraca do talii — quiz kończy się, gdy każde pytanie zostanie poprawnie odpowiedziane raz.
 - Dobór wielkości talii: Mało (10), Średnio (25), Dużo (50) pytań, ograniczone wielkością puli pytań tematu.
+- Tryb Super Łatwo: wszystkie liczby w pytaniu (składniki i wynik) nie przekraczają 10 — talia ma max 10 pytań, ograniczoną pulą łatwych pytań tematu (mnożenie 5, dzielenie 8).
 - Timer, licznik błędów i punktacja (skuteczność przy pierwszej próbie).
 - Efekty dźwiękowe generowane przez Web Audio API (bez plików audio) i fanfara na ekranie wyników.
 - Najlepsze wyniki, historia quizów i leaderboard.
@@ -44,6 +45,8 @@ Każde pytanie generowane jest od nowa (liczby 1–100), a quiz kończy się dop
 | 🎲 Mixed | wszystkie działania na raz |
 
 Pule pytań: dodawanie 1275, odejmowanie 4950, mnożenie 45, dzielenie 81 — dlatego „Dużo" dla mnożenia pokazuje 45, a nie 50.
+
+W trybie Super Łatwo zakresy się zwężają (wszystko ≤ 10): dodawanie — sumy do 10 (pula 25), odejmowanie — odjemna 2–10 (pula 45), mnożenie — iloczyn do 10 (pula 5), dzielenie — dzielna do 10 (pula 8).
 
 ## Uruchomienie
 

@@ -3,13 +3,14 @@ import type { MathTopic } from '../models/topic.model';
 import { deckPoolSize } from './math-question.generator';
 
 /** How many questions a session should cover - chosen on the "how much?" screen. */
-export type DeckSize = 'small' | 'medium' | 'large';
+export type DeckSize = 'small' | 'medium' | 'large' | 'super';
 
 /** Questions per deck size; the actual count is capped by the topic's pool. */
 export const DECK_SIZES: Record<DeckSize, number> = {
   small: 10,
   medium: 25,
   large: 50,
+  super: 10,
 };
 
 /**
@@ -77,13 +78,19 @@ export class TopicService {
   /**
    * How many questions each deck size would yield for a topic. Every option is
    * capped by the topic's unique-question pool - multiplication has only 45
-   * facts, so its "Dużo" row shows 45, not 50.
+   * facts, so its "Dużo" row shows 45, not 50. "Super" is capped by the easy
+   * pool instead (every number at most 10), which is smaller: multiplication
+   * shows 5, division 8.
    */
   getDeckOptions(topicId: string): Array<{ size: DeckSize; count: number }> {
     const pool = deckPoolSize(topicId);
+    const superPool = deckPoolSize(topicId, true);
     return (Object.keys(DECK_SIZES) as DeckSize[]).map(size => ({
       size,
-      count: Math.min(DECK_SIZES[size], pool),
+      count:
+        size === 'super'
+          ? Math.min(DECK_SIZES.super, superPool)
+          : Math.min(DECK_SIZES[size], pool),
     }));
   }
 }
