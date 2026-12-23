@@ -16,7 +16,7 @@ import type { MathQuestion } from '../../core/models/topic.model';
  * so a regression in the component - most importantly the `finished` latch
  * that stops `finishQuiz()` from re-running - is actually caught here.
  *
- * Fake timers keep the 700ms feedback beat (and the 10-question deck loop)
+ * Fake timers keep the feedback beat (and the 10-question deck loop)
  * instant; `advanceTimersByTimeAsync` also flushes the microtasks Angular
  * uses to run effects between timer callbacks.
  */
@@ -82,7 +82,7 @@ describe('QuizComponent', () => {
   async function answerCurrentCorrectly(): Promise<void> {
     const question = component.currentQuestion()!;
     component.pickAnswer(question.answer);
-    await flush(800);
+    await flush(2100);
   }
 
   function answerButtons(): HTMLButtonElement[] {
@@ -140,7 +140,7 @@ describe('QuizComponent', () => {
     const wrong = question.options.find(o => o !== question.answer)!;
 
     component.pickAnswer(wrong);
-    await flush(800);
+    await flush(2100);
 
     // The question is back in the pool and the mistake counter moved, but the
     // next card is a different one (re-inserted mid-queue, not at the front).
@@ -189,7 +189,7 @@ describe('QuizComponent', () => {
     component.pickAnswer(question.answer);
 
     fixture.destroy();
-    vi.useRealTimers(); // the pending 700ms callback must never run against a torn-down service
+    vi.useRealTimers(); // the pending feedback callback must never run against a torn-down service
 
     expect(quizService.state().timerInterval).toBeNull();
     expect(quizService.state().questions.length).toBe(10); // handleCorrectAnswer never ran

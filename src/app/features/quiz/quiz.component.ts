@@ -10,7 +10,7 @@ import { SvgAvatarComponent } from 'angular-avatar-player';
 import type { MathOperation, MathQuestion } from '../../core/models/topic.model';
 
 /** How long the answer feedback stays on screen before advancing to the next question. */
-const FEEDBACK_DELAY_MS = 700;
+const FEEDBACK_DELAY_MS = 2000;
 
 /** Display symbol for each operation, used by the question card. */
 const OPERATION_SYMBOLS: Record<MathOperation, string> = {
